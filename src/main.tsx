@@ -2,7 +2,7 @@ import "@picocss/pico/css/pico.min.css";
 import "./styles.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { analyzeLibrary, apiKeyPreview, bookmarksToArchive, libraryFromTree, type Bookmark, type BookmarkLibrary, type LibraryHealth } from "./lib/bookmarks";
+import { analyzeLibrary, apiKeyPreview, bookmarksToArchive, libraryFromTree, parseClaudeDecisions, type Bookmark, type BookmarkLibrary, type LibraryHealth } from "./lib/bookmarks";
 
 declare const chrome: { bookmarks: { getTree: () => Promise<unknown[]>; create: (details: { parentId: string; title: string }) => Promise<{ id: string }>; move: (id: string, destination: { parentId: string }) => Promise<unknown> }; storage: { local: { get: (key: string) => Promise<Record<string, string>>; set: (value: Record<string, string>) => Promise<void> } } };
 type State = { library: BookmarkLibrary; health: LibraryHealth };
@@ -31,16 +31,19 @@ function App() {
     try {
       const duplicateGroups = state.health.duplicateGroups.map((group) => group.map(({ id, title, url, folderPath }) => ({ id, title, url, folderPath })));
       const response = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "content-type": "application/json", "x-api-key": savedKey, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: 1600, system: "You organize a private bookmark library. For each exact duplicate group, choose exactly one bookmark ID to keep. Prefer the clearest title and most meaningful folder context. Return only valid JSON: {\"decisions\":[{\"url\":string,\"keepId\":string}]}. Do not recommend anything else.", messages: [{ role: "user", content: JSON.stringify({ duplicateGroups }) }] }) });
-      if (!response.ok) throw new Error("Claude could not organize these duplicates.");
+      if (!response.ok) {
+        const failure = await response.json().catch(() => null) as { error?: { message?: string } } | null;
+        throw new Error(failure?.error?.message ?? `Anthropic returned HTTP ${response.status}. Reload the extension if you just updated it.`);
+      }
       const message = await response.json() as { content?: Array<{ text?: string }> };
-      const decisions = JSON.parse(message.content?.map((part) => part.text ?? "").join("") ?? "{}") as { decisions?: Array<{ url: string; keepId: string }> };
+      const decisions = parseClaudeDecisions(message.content?.map((part) => part.text ?? "").join("") ?? "{}");
       let applied = 0;
       for (const group of state.health.duplicateGroups) {
-        const keepId = decisions.decisions?.find((decision) => decision.url === group[0].url)?.keepId;
+        const keepId = decisions.find((decision) => decision.url === group[0].url)?.keepId;
         if (keepId && group.some((bookmark) => bookmark.id === keepId)) { await archiveDuplicates(group, keepId); applied += 1; }
       }
       setOrganizeMessage(`Claude organized ${applied} duplicate ${applied === 1 ? "group" : "groups"}. Archived copies remain recoverable.`);
-    } catch (reason) { setOrganizeMessage(reason instanceof Error ? reason.message : "Claude could not organize these duplicates."); }
+    } catch (reason) { setOrganizeMessage(reason instanceof TypeError && reason.message === "Failed to fetch" ? "The request was blocked. Reload the extension from chrome://extensions so it receives the Anthropic permission, then try again." : reason instanceof Error ? reason.message : "Claude could not organize these duplicates."); }
     finally { setOrganizing(false); }
   };
   useEffect(() => { load(); chrome.storage.local.get("anthropicApiKey").then((value) => setSavedKey(value.anthropicApiKey ?? "")); }, []);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeLibrary, apiKeyPreview, bookmarksToArchive, libraryFromTree } from "./bookmarks";
+import { analyzeLibrary, apiKeyPreview, bookmarksToArchive, libraryFromTree, parseClaudeDecisions } from "./bookmarks";
 
 describe("live Chrome bookmark library", () => {
   it("turns Chrome's tree into a library without needing an import", () => {
@@ -35,5 +35,9 @@ describe("live Chrome bookmark library", () => {
 
   it("never exposes a full stored API key in the interface", () => {
     expect(apiKeyPreview("sk-ant-api03-secret-value")).toBe("••••alue");
+  });
+
+  it("accepts Claude decisions even if they arrive in a JSON code fence", () => {
+    expect(parseClaudeDecisions("```json\n{\"decisions\":[{\"url\":\"https://example.com\",\"keepId\":\"1\"}]}\n```")).toEqual([{ url: "https://example.com", keepId: "1" }]);
   });
 });

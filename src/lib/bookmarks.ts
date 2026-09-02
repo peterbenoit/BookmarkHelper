@@ -29,3 +29,9 @@ export function analyzeLibrary(library: BookmarkLibrary): LibraryHealth {
 
 export const bookmarksToArchive = (group: Bookmark[], keepId: string) => group.filter((bookmark) => bookmark.id !== keepId);
 export const apiKeyPreview = (key: string) => `••••${key.slice(-4)}`;
+export function parseClaudeDecisions(content: string): Array<{ url: string; keepId: string }> {
+  const json = content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const parsed = JSON.parse(json) as { decisions?: unknown };
+  if (!Array.isArray(parsed.decisions)) throw new Error("Claude returned an unexpected organization plan.");
+  return parsed.decisions.filter((decision): decision is { url: string; keepId: string } => typeof decision === "object" && decision !== null && typeof (decision as { url?: unknown }).url === "string" && typeof (decision as { keepId?: unknown }).keepId === "string");
+}
