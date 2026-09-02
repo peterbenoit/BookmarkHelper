@@ -6,5 +6,6 @@
   "action": { "default_title": "Open Bookmark Helper" },
   "side_panel": { "default_path": "sidepanel.html" },
   "background": { "service_worker": "background.js" },
-  "permissions": ["bookmarks", "sidePanel", "storage"]
+  "permissions": ["bookmarks", "sidePanel", "storage"],
+  "host_permissions": ["https://api.anthropic.com/*"]
 }
