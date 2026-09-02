@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeLibrary, bookmarksToArchive, libraryFromTree } from "./bookmarks";
+import { analyzeLibrary, apiKeyPreview, bookmarksToArchive, libraryFromTree } from "./bookmarks";
 
 describe("live Chrome bookmark library", () => {
   it("turns Chrome's tree into a library without needing an import", () => {
@@ -31,5 +31,9 @@ describe("live Chrome bookmark library", () => {
       { id: "2", title: "Copy", url: "https://example.com", folderId: "b", folderPath: ["B"] },
     ];
     expect(bookmarksToArchive(group, "1").map((bookmark) => bookmark.id)).toEqual(["2"]);
+  });
+
+  it("never exposes a full stored API key in the interface", () => {
+    expect(apiKeyPreview("sk-ant-api03-secret-value")).toBe("••••alue");
   });
 });

@@ -28,3 +28,4 @@ export function analyzeLibrary(library: BookmarkLibrary): LibraryHealth {
 }
 
 export const bookmarksToArchive = (group: Bookmark[], keepId: string) => group.filter((bookmark) => bookmark.id !== keepId);
+export const apiKeyPreview = (key: string) => `••••${key.slice(-4)}`;
