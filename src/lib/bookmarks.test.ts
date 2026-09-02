@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeLibrary, libraryFromTree } from "./bookmarks";
+import { analyzeLibrary, bookmarksToArchive, libraryFromTree } from "./bookmarks";
 
 describe("live Chrome bookmark library", () => {
   it("turns Chrome's tree into a library without needing an import", () => {
@@ -23,5 +23,13 @@ describe("live Chrome bookmark library", () => {
     expect(health.duplicateGroups).toHaveLength(1);
     expect(health.vagueFolders.map((folder) => folder.name)).toEqual(["Stuff"]);
     expect(health.deepFolders.map((folder) => folder.name)).toEqual(["A"]);
+  });
+
+  it("keeps the selected duplicate and archives every other copy", () => {
+    const group = [
+      { id: "1", title: "Original", url: "https://example.com", folderId: "a", folderPath: ["A"] },
+      { id: "2", title: "Copy", url: "https://example.com", folderId: "b", folderPath: ["B"] },
+    ];
+    expect(bookmarksToArchive(group, "1").map((bookmark) => bookmark.id)).toEqual(["2"]);
   });
 });

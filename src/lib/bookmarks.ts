@@ -26,3 +26,5 @@ export function analyzeLibrary(library: BookmarkLibrary): LibraryHealth {
   library.bookmarks.forEach((bookmark) => urls.set(canonicalUrl(bookmark.url), [...(urls.get(canonicalUrl(bookmark.url)) ?? []), bookmark]));
   return { duplicateGroups: [...urls.values()].filter((group) => group.length > 1), vagueFolders: library.folders.filter((folder) => vagueNames.has(folder.name.trim().toLowerCase())), deepFolders: library.folders.filter((folder) => folder.path.length >= 2) };
 }
+
+export const bookmarksToArchive = (group: Bookmark[], keepId: string) => group.filter((bookmark) => bookmark.id !== keepId);
