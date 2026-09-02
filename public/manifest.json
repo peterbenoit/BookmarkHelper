@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Bookmark Helper",
+  "version": "0.1.0",
+  "description": "A private, local-first web library companion.",
+  "action": { "default_title": "Open Bookmark Helper" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["bookmarks", "sidePanel", "storage"]
+}

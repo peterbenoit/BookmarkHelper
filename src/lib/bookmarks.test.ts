@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { analyzeLibrary, libraryFromTree } from "./bookmarks";
+
+describe("live Chrome bookmark library", () => {
+  it("turns Chrome's tree into a library without needing an import", () => {
+    const library = libraryFromTree([{ id: "0", title: "", children: [{ id: "1", title: "Design", children: [{ id: "2", title: "CSS guide", url: "https://example.com/css" }] }] }]);
+
+    expect(library.folders).toEqual([{ id: "1", name: "Design", path: ["Design"] }]);
+    expect(library.bookmarks[0]).toMatchObject({
+      id: "2",
+      title: "CSS guide",
+      folderPath: ["Design"],
+    });
+  });
+
+  it("finds duplicates and folders with unclear, nested structure", () => {
+    const library = libraryFromTree([{ id: "0", title: "", children: [
+      { id: "1", title: "Stuff", children: [{ id: "2", title: "A", children: [{ id: "3", title: "Original", url: "https://example.com/a" }, { id: "4", title: "Copy", url: "https://example.com/a" }] }] },
+    ] }]);
+
+    const health = analyzeLibrary(library);
+
+    expect(health.duplicateGroups).toHaveLength(1);
+    expect(health.vagueFolders.map((folder) => folder.name)).toEqual(["Stuff"]);
+    expect(health.deepFolders.map((folder) => folder.name)).toEqual(["A"]);
+  });
+});
