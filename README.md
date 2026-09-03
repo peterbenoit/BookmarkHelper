@@ -10,7 +10,9 @@ It works directly with the browser's live bookmark tree. It does not treat a boo
 - Reads the current browser bookmark hierarchy through the Chrome Bookmarks API.
 - Maps bookmarks and folders locally.
 - Identifies duplicate destinations, vague folder names, and nested paths that may benefit from review.
-- Shows an explainable review queue; no bookmark changes are made yet.
+- Uses Claude to apply a limited set of high-confidence duplicate, title, and existing-folder moves.
+- Saves an undo snapshot before every Claude organization run.
+- Excludes bookmarklets from all AI analysis and automatic changes.
 
 ## Product direction
 

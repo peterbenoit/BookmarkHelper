@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeLibrary, apiKeyPreview, bookmarksToArchive, libraryFromTree, parseClaudeDecisions } from "./bookmarks";
+import { analyzeLibrary, apiKeyPreview, bookmarksToArchive, libraryFromTree, parseOrganizationPlan } from "./bookmarks";
 
 describe("live Chrome bookmark library", () => {
   it("turns Chrome's tree into a library without needing an import", () => {
@@ -37,8 +37,8 @@ describe("live Chrome bookmark library", () => {
     expect(apiKeyPreview("sk-ant-api03-secret-value")).toBe("••••alue");
   });
 
-  it("accepts Claude decisions even if they arrive in a JSON code fence", () => {
-    expect(parseClaudeDecisions("```json\n{\"decisions\":[{\"url\":\"https://example.com\",\"keepId\":\"1\"}]}\n```")).toEqual([{ url: "https://example.com", keepId: "1" }]);
+  it("accepts a fenced organization plan with duplicate, rename, and move actions", () => {
+    expect(parseOrganizationPlan("```json\n{\"duplicates\":[{\"url\":\"https://example.com\",\"keepId\":\"1\"}],\"renames\":[{\"id\":\"2\",\"title\":\"Useful title\"}],\"moves\":[{\"id\":\"3\",\"parentId\":\"folder-4\"}]}\n```")).toEqual({ duplicates: [{ url: "https://example.com", keepId: "1" }], renames: [{ id: "2", title: "Useful title" }], moves: [{ id: "3", parentId: "folder-4" }] });
   });
 
   it("keeps bookmarklets out of AI cleanup analysis", () => {

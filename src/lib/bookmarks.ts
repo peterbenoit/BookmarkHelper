@@ -29,9 +29,14 @@ export function analyzeLibrary(library: BookmarkLibrary): LibraryHealth {
 
 export const bookmarksToArchive = (group: Bookmark[], keepId: string) => group.filter((bookmark) => bookmark.id !== keepId);
 export const apiKeyPreview = (key: string) => `••••${key.slice(-4)}`;
-export function parseClaudeDecisions(content: string): Array<{ url: string; keepId: string }> {
+export type OrganizationPlan = { duplicates: Array<{ url: string; keepId: string }>; renames: Array<{ id: string; title: string }>; moves: Array<{ id: string; parentId: string }> };
+export function parseOrganizationPlan(content: string): OrganizationPlan {
   const json = content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  const parsed = JSON.parse(json) as { decisions?: unknown };
-  if (!Array.isArray(parsed.decisions)) throw new Error("Claude returned an unexpected organization plan.");
-  return parsed.decisions.filter((decision): decision is { url: string; keepId: string } => typeof decision === "object" && decision !== null && typeof (decision as { url?: unknown }).url === "string" && typeof (decision as { keepId?: unknown }).keepId === "string");
+  const parsed = JSON.parse(json) as Record<string, unknown>;
+  const objects = (value: unknown) => Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null) : [];
+  return {
+    duplicates: objects(parsed.duplicates).filter((item): item is { url: string; keepId: string } => typeof item.url === "string" && typeof item.keepId === "string"),
+    renames: objects(parsed.renames).filter((item): item is { id: string; title: string } => typeof item.id === "string" && typeof item.title === "string"),
+    moves: objects(parsed.moves).filter((item): item is { id: string; parentId: string } => typeof item.id === "string" && typeof item.parentId === "string"),
+  };
 }
