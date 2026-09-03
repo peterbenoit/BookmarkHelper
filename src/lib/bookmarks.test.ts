@@ -27,8 +27,8 @@ describe("live Chrome bookmark library", () => {
 
   it("keeps the selected duplicate and archives every other copy", () => {
     const group = [
-      { id: "1", title: "Original", url: "https://example.com", folderId: "a", folderPath: ["A"] },
-      { id: "2", title: "Copy", url: "https://example.com", folderId: "b", folderPath: ["B"] },
+      { id: "1", title: "Original", url: "https://example.com", folderId: "a", folderPath: ["A"], isBookmarklet: false },
+      { id: "2", title: "Copy", url: "https://example.com", folderId: "b", folderPath: ["B"], isBookmarklet: false },
     ];
     expect(bookmarksToArchive(group, "1").map((bookmark) => bookmark.id)).toEqual(["2"]);
   });
@@ -39,5 +39,15 @@ describe("live Chrome bookmark library", () => {
 
   it("accepts Claude decisions even if they arrive in a JSON code fence", () => {
     expect(parseClaudeDecisions("```json\n{\"decisions\":[{\"url\":\"https://example.com\",\"keepId\":\"1\"}]}\n```")).toEqual([{ url: "https://example.com", keepId: "1" }]);
+  });
+
+  it("keeps bookmarklets out of AI cleanup analysis", () => {
+    const library = libraryFromTree([{ id: "0", title: "", children: [{ id: "1", title: "Tools", children: [
+      { id: "2", title: "Run tool", url: "javascript:alert('hello')" },
+      { id: "3", title: "Run tool copy", url: "javascript:alert('hello')" },
+    ] }] }]);
+
+    expect(library.bookmarks.every((bookmark) => bookmark.isBookmarklet)).toBe(true);
+    expect(analyzeLibrary(library).duplicateGroups).toEqual([]);
   });
 });

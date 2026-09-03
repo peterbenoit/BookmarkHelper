@@ -1,6 +1,6 @@
 export type ChromeBookmarkNode = { id: string; title: string; url?: string; children?: ChromeBookmarkNode[] };
 export type Folder = { id: string; name: string; path: string[] };
-export type Bookmark = { id: string; title: string; url: string; folderId: string; folderPath: string[] };
+export type Bookmark = { id: string; title: string; url: string; folderId: string; folderPath: string[]; isBookmarklet: boolean };
 export type BookmarkLibrary = { folders: Folder[]; bookmarks: Bookmark[] };
 export type LibraryHealth = { duplicateGroups: Bookmark[][]; vagueFolders: Folder[]; deepFolders: Folder[] };
 
@@ -8,7 +8,7 @@ export function libraryFromTree(tree: ChromeBookmarkNode[]): BookmarkLibrary {
   const folders: Folder[] = [];
   const bookmarks: Bookmark[] = [];
   const visit = (node: ChromeBookmarkNode, parent?: Folder) => {
-    if (node.url && parent) bookmarks.push({ id: node.id, title: node.title || node.url, url: node.url, folderId: parent.id, folderPath: parent.path });
+    if (node.url && parent) bookmarks.push({ id: node.id, title: node.title || node.url, url: node.url, folderId: parent.id, folderPath: parent.path, isBookmarklet: node.url.trim().toLowerCase().startsWith("javascript:") });
     if (!node.children) return;
     const folder = node.id === "0" ? undefined : { id: node.id, name: node.title || "Untitled folder", path: [...(parent?.path ?? []), node.title || "Untitled folder"] };
     if (folder) folders.push(folder);
@@ -23,7 +23,7 @@ const vagueNames = new Set(["stuff", "misc", "miscellaneous", "other", "links", 
 
 export function analyzeLibrary(library: BookmarkLibrary): LibraryHealth {
   const urls = new Map<string, Bookmark[]>();
-  library.bookmarks.forEach((bookmark) => urls.set(canonicalUrl(bookmark.url), [...(urls.get(canonicalUrl(bookmark.url)) ?? []), bookmark]));
+  library.bookmarks.filter((bookmark) => !bookmark.isBookmarklet).forEach((bookmark) => urls.set(canonicalUrl(bookmark.url), [...(urls.get(canonicalUrl(bookmark.url)) ?? []), bookmark]));
   return { duplicateGroups: [...urls.values()].filter((group) => group.length > 1), vagueFolders: library.folders.filter((folder) => vagueNames.has(folder.name.trim().toLowerCase())), deepFolders: library.folders.filter((folder) => folder.path.length >= 2) };
 }
 
