@@ -1,6 +1,6 @@
 import "@picocss/pico/css/pico.min.css";
 import "./styles.css";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { analyzeLibrary, apiKeyPreview, bookmarksToArchive, libraryFromTree, parseClaudeDecisions, type Bookmark, type BookmarkLibrary, type ChromeBookmarkNode, type LibraryHealth } from "./lib/bookmarks";
 
@@ -10,16 +10,17 @@ type State = { tree: ChromeBookmarkNode[]; library: BookmarkLibrary; health: Lib
 function App() {
   const [state, setState] = useState<State | null>(null); const [error, setError] = useState("");
   const [apiKey, setApiKey] = useState(""); const [savedKey, setSavedKey] = useState(""); const [workspaceId, setWorkspaceId] = useState("");
-  const [organizing, setOrganizing] = useState(false); const [notice, setNotice] = useState(""); const [settingsOpen, setSettingsOpen] = useState(false);
+  const [organizing, setOrganizing] = useState(false); const organizingRef = useRef(false); const [notice, setNotice] = useState(""); const [settingsOpen, setSettingsOpen] = useState(false);
   const load = async () => { try { const tree = await chrome.bookmarks.getTree(); const library = libraryFromTree(tree); setState({ tree, library, health: analyzeLibrary(library) }); setError(""); } catch { setError("Bookmark access is unavailable. Reload the extension and allow its Bookmarks permission."); } };
   useEffect(() => { load(); chrome.storage.local.get(["anthropicSettings", "anthropicApiKey"]).then((value) => { const settings = JSON.parse(value.anthropicSettings ?? "{}"); setSavedKey(settings.apiKey ?? value.anthropicApiKey ?? ""); setWorkspaceId(settings.workspaceId ?? ""); }); }, []);
   const rename = async (id: string, title: string) => { await chrome.bookmarks.update(id, { title }); await load(); };
   const move = async (id: string, parentId: string) => { await chrome.bookmarks.move(id, { parentId }); await load(); };
   const archiveDuplicates = async (group: Bookmark[], keepId: string) => { const tree = await chrome.bookmarks.getTree(); const archiveId = findNodes(tree).find((node) => node.title === "Bookmark Helper Archive")?.id ?? (await chrome.bookmarks.create({ parentId: "2", title: "Bookmark Helper Archive" })).id; await Promise.all(bookmarksToArchive(group, keepId).map((bookmark) => chrome.bookmarks.move(bookmark.id, { parentId: archiveId }))); };
   const organize = async () => {
+    if (organizingRef.current) return;
     if (!state || !savedKey) { setNotice("Add a Claude key in the menu first."); return; }
     if (!state.health.duplicateGroups.length) { setNotice("No duplicate destinations to resolve."); return; }
-    setOrganizing(true); setNotice("Claude is comparing duplicate bookmarks…");
+    organizingRef.current = true; setOrganizing(true); setNotice("Claude is comparing duplicate bookmarks…");
     try {
       const duplicateGroups = state.health.duplicateGroups.map((group) => group.map(({ id, title, url, folderPath }) => ({ id, title, url, folderPath })));
       const response = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "content-type": "application/json", "x-api-key": savedKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true", ...(workspaceId ? { "anthropic-workspace-id": workspaceId } : {}) }, body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: 1600, system: "Choose one canonical bookmark in each exact-duplicate group. Prefer specific titles and meaningful folder context. Return JSON only: {\"decisions\":[{\"url\":string,\"keepId\":string}]}", messages: [{ role: "user", content: JSON.stringify({ duplicateGroups }) }] }) });
@@ -27,7 +28,7 @@ function App() {
       const responseBody = await response.json() as { content?: Array<{ text?: string }> }; const decisions = parseClaudeDecisions(responseBody.content?.map((part) => part.text ?? "").join("") ?? "{}");
       let count = 0; for (const group of state.health.duplicateGroups) { const keepId = decisions.find((item) => item.url === group[0].url)?.keepId; if (keepId && group.some((bookmark) => bookmark.id === keepId)) { await archiveDuplicates(group, keepId); count++; } }
       await load(); setNotice(`Claude resolved ${count} duplicate ${count === 1 ? "group" : "groups"}. Archived copies remain in Bookmark Helper Archive.`);
-    } catch (reason) { const message = reason instanceof TypeError && reason.message === "Failed to fetch" ? "Request blocked—reload the extension so it receives the Anthropic permission." : reason instanceof Error ? reason.message : "Claude could not organize this library."; if (message.includes("anthropic-workspace-id")) { setSettingsOpen(true); setNotice("This key needs its workspace ID. Enter the wrkspc_… ID in Settings, save, then run Organize again."); } else setNotice(message); } finally { setOrganizing(false); }
+    } catch (reason) { const message = reason instanceof TypeError && reason.message === "Failed to fetch" ? "Request blocked—reload the extension so it receives the Anthropic permission." : reason instanceof Error ? reason.message : "Claude could not organize this library."; if (message.includes("anthropic-workspace-id")) { setSettingsOpen(true); setNotice("This key needs its workspace ID. Enter the wrkspc_… ID in Settings, save, then run Organize again."); } else setNotice(message); } finally { organizingRef.current = false; setOrganizing(false); }
   };
   const saveSettings = async () => { const key = apiKey.trim() || savedKey; if (!key) return; await chrome.storage.local.set({ anthropicSettings: JSON.stringify({ apiKey: key, workspaceId: workspaceId.trim() }) }); setSavedKey(key); setApiKey(""); setNotice("Claude settings saved locally."); };
   if (error) return <main className="workspace"><p className="error">{error}</p></main>; if (!state) return <main className="workspace"><p aria-busy="true">Loading bookmarks…</p></main>;
